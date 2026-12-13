@@ -3,6 +3,7 @@ const { getConfig } = require("./config");
 const { createLogger } = require("./logger");
 const { JsonStore } = require("./storage/json-store");
 const { findCommand, slashCommands } = require("./commands");
+const { helpEmbed, helpComponents, helpCategoryFor } = require("./embeds");
 
 function parsePrefixCommand(content, prefix) {
   if (!content.startsWith(prefix)) return null;
@@ -24,6 +25,40 @@ async function run() {
   });
 
   client.on(Events.InteractionCreate, async interaction => {
+    if (interaction.isStringSelectMenu() && interaction.customId.startsWith("eclipse:help:")) {
+      try {
+        const ownerId = interaction.customId.split(":")[2];
+        if (ownerId !== interaction.user.id) {
+          await interaction.reply({
+            content: "This field guide belongs to another trainer. Run `/help` to open your own.",
+            flags: MessageFlags.Ephemeral
+          });
+          return;
+        }
+
+        const category = helpCategoryFor(interaction.values[0]);
+        if (!category) {
+          await interaction.reply({ content: "That field guide topic is unavailable.", flags: MessageFlags.Ephemeral });
+          return;
+        }
+
+        const prefix = await store.getGuildPrefix(interaction.guildId);
+        await interaction.update({
+          embeds: [helpEmbed(prefix, category)],
+          components: helpComponents(ownerId, category)
+        });
+      } catch (error) {
+        logger.error({ err: error, component: interaction.customId }, "Help menu interaction failed");
+        const payload = {
+          content: "The field guide could not be updated. Please run `/help` again.",
+          flags: MessageFlags.Ephemeral
+        };
+        if (interaction.replied || interaction.deferred) await interaction.followUp(payload);
+        else await interaction.reply(payload);
+      }
+      return;
+    }
+
     if (!interaction.isChatInputCommand()) return;
     const reply = payload => interaction.reply({
       ...payload,

@@ -12,6 +12,6 @@ module.exports = {
       return reply({ content: "You don't have a trainer profile yet. Start with `/start` or `p!start`." });
     }
 
-    return reply({ embeds: [profileEmbed(trainer)] });
+    return reply({ embeds: [profileEmbed(trainer, user)] });
   }
 };

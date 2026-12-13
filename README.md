@@ -54,6 +54,10 @@ Leave it blank to register slash commands globally.
 
 Prefix aliases: `p!begin`, `p!me`, `p!commands`, and `p!prefix`.
 
+The start, profile, and help commands use themed ECLIPSE embed cards. `/help`
+and `p!help` include a topic selector; the guide marks gameplay systems that
+are planned but not yet available.
+
 ## Check the saved code
 
 ```powershell
