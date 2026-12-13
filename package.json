@@ -1,0 +1,26 @@
+{
+  "name": "eclipse-discord-game",
+  "version": "0.1.0",
+  "private": true,
+  "description": "ECLIPSE — The World Beyond the Pokédex",
+  "main": "src/index.js",
+  "scripts": {
+    "start": "node src/index.js",
+    "commands:register": "node src/register-commands.js",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "check": "node --check src/index.js && node --check src/register-commands.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "discord.js": "^14.19.3",
+    "dotenv": "^16.4.7",
+    "pino": "^9.6.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "vitest": "^5.1.2"
+  }
+}
