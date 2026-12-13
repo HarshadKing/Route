@@ -2,8 +2,14 @@ const start = require("./start");
 const profile = require("./profile");
 const help = require("./help");
 const setprefix = require("./setprefix");
+const wild = require("./wild");
+const hunt = require("./hunt");
+const catchPokemon = require("./catch");
+const pokemon = require("./pokemon");
+const pokedex = require("./pokedex");
+const inventory = require("./inventory");
 
-const commands = [start, profile, help, setprefix];
+const commands = [start, profile, help, setprefix, wild, hunt, catchPokemon, pokemon, pokedex, inventory];
 const commandByName = new Map();
 
 for (const command of commands) {

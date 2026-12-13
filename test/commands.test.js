@@ -3,12 +3,19 @@ const { commands, findCommand, slashCommands } = require("../src/commands");
 
 describe("command modules", () => {
   it("loads each command from its own file and registers slash definitions", () => {
-    expect(commands.map(command => command.data.name)).toEqual(["start", "profile", "help", "setprefix"]);
-    expect(slashCommands).toHaveLength(4);
+    expect(commands.map(command => command.data.name)).toEqual([
+      "start", "profile", "help", "setprefix", "wild", "hunt", "catch", "pokemon", "pokedex", "inventory"
+    ]);
+    expect(slashCommands).toHaveLength(10);
     expect(findCommand("begin")).toBe(findCommand("start"));
     expect(findCommand("me")).toBe(findCommand("profile"));
     expect(findCommand("commands")).toBe(findCommand("help"));
     expect(findCommand("prefix")).toBe(findCommand("setprefix"));
+    expect(findCommand("spawn")).toBe(findCommand("wild"));
+    expect(findCommand("search")).toBe(findCommand("hunt"));
+    expect(findCommand("team")).toBe(findCommand("pokemon"));
+    expect(findCommand("dex")).toBe(findCommand("pokedex"));
+    expect(findCommand("bag")).toBe(findCommand("inventory"));
     expect(findCommand("unknown")).toBeNull();
   });
 
@@ -87,5 +94,39 @@ describe("command modules", () => {
       store: { updateGuildPrefix }
     });
     expect(updateGuildPrefix).toHaveBeenCalledWith("guild-1", "e!");
+  });
+
+  it("returns collection and supply cards only for registered trainers", async () => {
+    const reply = vi.fn();
+    const user = { id: "trainer-1" };
+    const trainer = {
+      id: user.id,
+      username: "Astravale",
+      level: 1,
+      xp: 0,
+      coins: 500,
+      title: "New Moon Trainer",
+      achievements: [],
+      pokemon: [],
+      teamIds: [],
+      pokedex: {},
+      inventory: { pokeball: 5, greatball: 2, potion: 3 },
+      questProgress: {},
+      explorationProgress: {},
+      guildId: null,
+      battleStats: { wins: 0, losses: 0 },
+      discoveryHistory: [],
+      createdAt: new Date(0).toISOString()
+    };
+    const store = { getPlayer: vi.fn().mockResolvedValue(trainer) };
+
+    await findCommand("pokemon").execute({ user, reply, store });
+    await findCommand("pokedex").execute({ user, reply, store, args: ["fire"] });
+    await findCommand("inventory").execute({ user, reply, store });
+
+    expect(reply).toHaveBeenCalledTimes(3);
+    expect(reply.mock.calls[0][0].embeds[0].toJSON().title).toContain("Pokémon");
+    expect(reply.mock.calls[1][0].embeds[0].toJSON().description).toContain("Search: **fire**");
+    expect(reply.mock.calls[2][0].embeds[0].toJSON().description).toContain("Poké Balls");
   });
 });

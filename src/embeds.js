@@ -2,12 +2,24 @@ const {
   welcomeCard,
   trainerCard,
   helpCard,
-  helpMenu
+  helpMenu,
+  encounterCard,
+  encounterCatchButtons,
+  caughtPokemonCard,
+  pokemonCollectionCard,
+  pokedexCard,
+  inventoryCard
 } = require("./ui/templates");
 
 module.exports = {
   welcomeEmbed: welcomeCard,
   profileEmbed: trainerCard,
   helpEmbed: helpCard,
-  helpComponents: helpMenu
+  helpComponents: helpMenu,
+  encounterCard,
+  encounterCatchButtons,
+  caughtPokemonCard,
+  pokemonCollectionCard,
+  pokedexCard,
+  inventoryCard
 };

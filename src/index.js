@@ -4,6 +4,8 @@ const { createLogger } = require("./logger");
 const { JsonStore } = require("./storage/json-store");
 const { findCommand, slashCommands } = require("./commands");
 const { helpEmbed, helpComponents, helpCategoryFor } = require("./embeds");
+const { catchEncounter, CAPTURE_BALLS } = require("./encounters");
+const { caughtPokemonCard } = require("./embeds");
 
 function parsePrefixCommand(content, prefix) {
   if (!content.startsWith(prefix)) return null;
@@ -25,6 +27,40 @@ async function run() {
   });
 
   client.on(Events.InteractionCreate, async interaction => {
+    if (interaction.isButton() && interaction.customId.startsWith("eclipse:catch:")) {
+      try {
+        const [, , encounterId, ball] = interaction.customId.split(":");
+        if (!CAPTURE_BALLS[ball]) {
+          await interaction.reply({ content: "That capture item is unavailable.", flags: MessageFlags.Ephemeral });
+          return;
+        }
+        const result = await catchEncounter(store, {
+          userId: interaction.user.id,
+          encounterId,
+          ball
+        });
+        if (!result.caught) {
+          await interaction.reply({
+            content: `**${result.pokemon.species}** broke free! Your ${result.ball} was used; **${result.remaining}** remain.`,
+            flags: MessageFlags.Ephemeral
+          });
+          return;
+        }
+        await interaction.update({
+          content: "",
+          embeds: [caughtPokemonCard(result.pokemon, result)],
+          components: []
+        });
+      } catch (error) {
+        logger.error({ err: error, component: interaction.customId }, "Catch button interaction failed");
+        await interaction.reply({
+          content: error.message || "The catch could not be completed.",
+          flags: MessageFlags.Ephemeral
+        });
+      }
+      return;
+    }
+
     if (interaction.isStringSelectMenu() && interaction.customId.startsWith("eclipse:help:")) {
       try {
         const ownerId = interaction.customId.split(":")[2];
@@ -60,10 +96,13 @@ async function run() {
     }
 
     if (!interaction.isChatInputCommand()) return;
-    const reply = payload => interaction.reply({
-      ...payload,
-      flags: MessageFlags.Ephemeral
-    });
+    const reply = (payload = {}) => {
+      const { ephemeral = true, ...messagePayload } = payload;
+      return interaction.reply({
+        ...messagePayload,
+        flags: ephemeral ? MessageFlags.Ephemeral : undefined
+      });
+    };
     try {
       const command = findCommand(interaction.commandName);
       if (!command) return;
@@ -74,6 +113,7 @@ async function run() {
         store,
         prefix,
         guildId: interaction.guildId,
+        channelId: interaction.channelId,
         memberPermissions: interaction.memberPermissions,
         options: interaction.options,
         isSlash: true
@@ -92,7 +132,10 @@ async function run() {
       const prefix = await store.getGuildPrefix(message.guildId);
       const parsed = parsePrefixCommand(message.content, prefix);
       if (!parsed) return;
-      const reply = payload => message.reply(payload);
+      const reply = (payload = {}) => {
+        const { ephemeral: _ephemeral, ...messagePayload } = payload;
+        return message.reply(messagePayload);
+      };
       const command = findCommand(parsed.name);
       if (!command) {
         await message.reply(`I don't recognize that command. Try \`${prefix}help\`.`);
@@ -105,6 +148,7 @@ async function run() {
         prefix,
         args: parsed.args,
         guildId: message.guildId,
+        channelId: message.channelId,
         messageMember: message.member,
         isSlash: false
       });

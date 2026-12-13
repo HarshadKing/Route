@@ -64,7 +64,7 @@ function createTrainer({ id, username, now = new Date() }) {
     pokemon: [],
     teamIds: [],
     pokedex: {},
-    inventory: { pokeball: 5, potion: 3 },
+    inventory: { pokeball: 5, greatball: 2, ultraball: 0, potion: 3 },
     questProgress: {},
     explorationProgress: {},
     guildId: null,
@@ -74,4 +74,4 @@ function createTrainer({ id, username, now = new Date() }) {
   });
 }
 
-module.exports = { createTrainer, trainerSchema };
+module.exports = { createTrainer, trainerSchema, individualPokemonSchema };

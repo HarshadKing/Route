@@ -49,14 +49,20 @@ Leave it blank to register slash commands globally.
 - `/start` and `p!start` — create a trainer profile
 - `/profile` and `p!profile` — view your trainer profile
 - `/help` and `p!help` — show the field guide
+- `/wild` and `p!wild` — reveal a public, first-successful-catch encounter
+- `/hunt` and `p!hunt` — create a personal encounter (prefix hunts are sent by DM)
+- `/catch` and `p!catch` — catch with an encounter ID, or use the buttons on an encounter card
+- `/pokemon` and `p!pokemon` — view caught Pokémon
+- `/pokedex` and `p!pokedex` — browse and search the included species catalog
+- `/inventory` and `p!inventory` — view capture supplies
 - `/setprefix` and `p!setprefix <prefix>` — change a server prefix (Manage
   Server permission required)
 
 Prefix aliases: `p!begin`, `p!me`, `p!commands`, and `p!prefix`.
 
-The start, profile, and help commands use themed ECLIPSE embed cards. `/help`
-and `p!help` include a topic selector; the guide marks gameplay systems that
-are planned but not yet available.
+The start, profile, encounter, collection, and Pokédex commands use themed
+ECLIPSE embed cards. `/help` and `p!help` include a topic selector; the guide
+marks gameplay systems that are planned but not yet available.
 
 ## Check the saved code
 
@@ -70,6 +76,6 @@ Trainer data is stored locally in `data/eclipse.json` by default. Change
 
 ## Current scope
 
-Wild encounters/catching, full Pokédex browsing, exploration, quests, playable
-battles, trading, marketplace, guilds, and events are future milestones; they
-are not included in this runnable foundation.
+The current Pokédex catalog contains a starter set of 12 official species.
+Regional exploration, quests, playable battles, trading, marketplace, guilds,
+and events remain future milestones.
