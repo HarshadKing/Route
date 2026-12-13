@@ -1,5 +1,6 @@
 const { randomUUID } = require("node:crypto");
 const { species } = require("./species");
+const { awardExperience, progressQuest } = require("./systems/common");
 
 const CAPTURE_BALLS = Object.freeze({
   pokeball: { inventory: "pokeball", label: "Poké Ball", multiplier: 1 },
@@ -159,7 +160,8 @@ async function catchEncounter(store, {
     entry.caught += 1;
     player.pokedex[encounter.speciesId] = entry;
     player.discoveryHistory.push(encounter.pokemon.species);
-    player.xp += 40;
+    const levelsGained = awardExperience(player, 40);
+    progressQuest(player, "catch");
     if (encounter.pokemon.shiny) player.achievements.push("Shiny Discovery");
 
     return {
@@ -168,7 +170,8 @@ async function catchEncounter(store, {
       ball: item.label,
       remaining: player.inventory[item.inventory],
       dexEntry: entry,
-      firstSpecies
+      firstSpecies,
+      levelsGained
     };
   });
 }

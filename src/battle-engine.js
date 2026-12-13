@@ -1,4 +1,5 @@
 const VERSION = 1;
+const PHYSICAL_TYPES = new Set(["Normal", "Fighting", "Flying", "Poison", "Ground", "Rock", "Bug", "Ghost", "Steel"]);
 
 const MOVES = {
   tackle: { name: "Tackle", type: "Normal", power: 40, accuracy: 1 },
@@ -60,6 +61,7 @@ function combatant(pokemon, species) {
   ]));
   return {
     uid: pokemon.uid,
+    speciesId: pokemon.speciesId,
     name: pokemon.nickname || pokemon.species,
     species: pokemon.species,
     types: species.types,
@@ -72,10 +74,16 @@ function combatant(pokemon, species) {
   };
 }
 
-function startBattle({ id, trainerId, playerPokemon, playerSpecies, enemyPokemon, enemySpecies, mode = "casual" }) {
+function startBattle({ id, trainerId, playerPokemon, playerSpecies, enemyPokemon, enemySpecies, mode = "1v1" }) {
   if (!playerPokemon?.length) throw new Error("You need a Pokémon on your team to battle.");
-  const playerParty = playerPokemon.map(pokemon => combatant(pokemon, playerSpecies(pokemon.speciesId)));
-  const enemyParty = [combatant(enemyPokemon, enemySpecies)];
+  const playerParty = playerPokemon
+    .map(pokemon => combatant(pokemon, playerSpecies(pokemon.speciesId)))
+    .filter(Boolean);
+  const resolveEnemySpecies = typeof enemySpecies === "function" ? enemySpecies : () => enemySpecies;
+  const enemyParty = (Array.isArray(enemyPokemon) ? enemyPokemon : [enemyPokemon])
+    .map(pokemon => combatant(pokemon, resolveEnemySpecies(pokemon.speciesId)))
+    .filter(Boolean);
+  if (!playerParty.length || !enemyParty.length) throw new Error("Both trainers need valid Pokémon to battle.");
   return {
     id,
     version: VERSION,
@@ -87,7 +95,8 @@ function startBattle({ id, trainerId, playerPokemon, playerSpecies, enemyPokemon
     enemyParty,
     playerActive: 0,
     enemyActive: 0,
-    log: [`${playerParty[0].name} entered the battle against ${enemyParty[0].name}!`]
+    log: [`${playerParty[0].name} entered the battle against ${enemyParty[0].name}!`],
+    createdAt: new Date().toISOString()
   };
 }
 
@@ -100,8 +109,9 @@ function currentMove(battle, moveName) {
 
 function damageFor(attacker, defender, move, random) {
   if (move.power <= 0) return 0;
-  const attack = move.type === "Physical" ? attacker.stats.attack : attacker.stats.specialAttack;
-  const defense = move.type === "Physical" ? defender.stats.defense : defender.stats.specialDefense;
+  const physical = PHYSICAL_TYPES.has(move.type);
+  const attack = physical ? attacker.stats.attack : attacker.stats.specialAttack;
+  const defense = physical ? defender.stats.defense : defender.stats.specialDefense;
   const base = Math.floor((((2 * attacker.level / 5 + 2) * move.power * attack / Math.max(1, defense)) / 50) + 2);
   const stab = attacker.types.includes(move.type) ? 1.5 : 1;
   const effectiveness = typeEffectiveness(move.type, defender.types);
@@ -110,16 +120,16 @@ function damageFor(attacker, defender, move, random) {
 
 function executeMove(attacker, defender, moveName, random, log) {
   const move = MOVES[moveName];
-  if (defender.status === "sleep") {
+  if (attacker.status === "sleep") {
     if (random() < 0.33) {
-      defender.status = null;
-      log.push(`${defender.name} woke up!`);
+      attacker.status = null;
+      log.push(`${attacker.name} woke up!`);
     } else {
-      log.push(`${defender.name} is fast asleep.`);
+      log.push(`${attacker.name} is fast asleep.`);
       return;
     }
   }
-  if (defender.status === "paralysis" && random() < 0.25) {
+  if (attacker.status === "paralysis" && random() < 0.25) {
     log.push(`${attacker.name} is paralyzed and cannot move!`);
     return;
   }
@@ -137,14 +147,40 @@ function executeMove(attacker, defender, moveName, random, log) {
   }
 }
 
+function nextAvailable(party, current) {
+  for (let offset = 1; offset <= party.length; offset += 1) {
+    const index = (current + offset) % party.length;
+    if (party[index].hp > 0) return index;
+  }
+  return -1;
+}
+
 function resolveTurn(battle, moveName, random = Math.random) {
   if (battle.version !== VERSION) throw new Error("This battle uses an unsupported engine version.");
   if (battle.status !== "active") throw new Error("This battle has already ended.");
+  if (battle.playerParty[battle.playerActive]?.hp <= 0) {
+    battle.playerActive = nextAvailable(battle.playerParty, battle.playerActive);
+    if (battle.playerActive < 0) {
+      battle.status = "lost";
+      return battle;
+    }
+    battle.log.push(`${battle.playerParty[battle.playerActive].name} entered the battle!`);
+  }
+  if (battle.enemyParty[battle.enemyActive]?.hp <= 0) {
+    battle.enemyActive = nextAvailable(battle.enemyParty, battle.enemyActive);
+    if (battle.enemyActive < 0) {
+      battle.status = "won";
+      return battle;
+    }
+    battle.log.push(`${battle.enemyParty[battle.enemyActive].name} was sent out!`);
+  }
   const move = currentMove(battle, moveName);
   const player = battle.playerParty[battle.playerActive];
   const enemy = battle.enemyParty[battle.enemyActive];
   const enemyMove = enemy.moves[Math.floor(random() * enemy.moves.length)] || "tackle";
-  const playerFirst = (move.priority || 0) > 0 || player.stats.speed >= enemy.stats.speed;
+  const enemyMoveData = MOVES[enemyMove] || MOVES.tackle;
+  const playerFirst = (move.priority || 0) > (enemyMoveData.priority || 0)
+    || ((move.priority || 0) === (enemyMoveData.priority || 0) && player.stats.speed >= enemy.stats.speed);
   const log = [];
   if (playerFirst) {
     executeMove(player, enemy, moveName, random, log);
@@ -160,9 +196,22 @@ function resolveTurn(battle, moveName, random = Math.random) {
     }
   }
   battle.turn += 1;
+  if (enemy.hp <= 0) {
+    const nextEnemy = nextAvailable(battle.enemyParty, battle.enemyActive);
+    if (nextEnemy < 0) battle.status = "won";
+    else {
+      battle.enemyActive = nextEnemy;
+      log.push(`${battle.enemyParty[nextEnemy].name} was sent out!`);
+    }
+  } else if (player.hp <= 0) {
+    const nextPlayer = nextAvailable(battle.playerParty, battle.playerActive);
+    if (nextPlayer < 0) battle.status = "lost";
+    else {
+      battle.playerActive = nextPlayer;
+      log.push(`${battle.playerParty[nextPlayer].name} entered the battle!`);
+    }
+  }
   battle.log = [...battle.log, ...log].slice(-30);
-  if (enemy.hp <= 0) battle.status = "won";
-  else if (player.hp <= 0) battle.status = "lost";
   return battle;
 }
 

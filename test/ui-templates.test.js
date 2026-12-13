@@ -10,6 +10,15 @@ const {
   pokemonCollectionCard,
   pokedexCard,
   inventoryCard,
+  battleCard,
+  battleMoveButtons,
+  questCard,
+  explorationResultCard,
+  marketCard,
+  purchaseCard,
+  tradeOfferCard,
+  tradeOfferButtons,
+  tradeResultCard,
   progressBar,
   trainerCard,
   welcomeCard
@@ -60,7 +69,7 @@ describe("ECLIPSE Discord cards", () => {
     expect(overview.fields.at(-1).value).toContain("Not available in this build yet");
     expect(detail.title).toContain("On the Horizon");
     expect(components[0].components[0].custom_id).toBe("eclipse:help:trainer-1");
-    expect(components[0].components[0].options).toHaveLength(6);
+    expect(components[0].components[0].options).toHaveLength(9);
     expect(helpCategoryFor("future")).toBe("future");
     expect(helpCategoryFor("not-a-topic")).toBeNull();
   });
@@ -132,5 +141,69 @@ describe("ECLIPSE Discord cards", () => {
     expect(collection.fields[0].name).toContain("Pikachu");
     expect(dex.description).toContain("Search: **electric**");
     expect(bag.description).toContain("Poké Balls");
+  });
+
+  it("renders battle controls, quests, exploration rewards, market, and trade cards", () => {
+    const pokemon = {
+      uid: "pokemon-1",
+      speciesId: 25,
+      species: "Pikachu",
+      name: "Pikachu",
+      level: 5,
+      hp: 20,
+      maxHp: 30,
+      types: ["Electric"],
+      moves: ["quick-attack", "thunder-shock"]
+    };
+    const battle = {
+      id: "battle-1",
+      status: "active",
+      turn: 1,
+      playerParty: [pokemon],
+      enemyParty: [{ ...pokemon, name: "Rival Pikachu", hp: 15 }],
+      playerActive: 0,
+      enemyActive: 0,
+      log: ["The battle begins."]
+    };
+    const battleEmbed = battleCard(battle).toJSON();
+    const moves = battleMoveButtons(battle).map(row => row.toJSON());
+    const quests = questCard([{
+      title: "First Discovery",
+      description: "Catch a Pokémon",
+      progress: 1,
+      target: 1,
+      coins: 150,
+      xp: 40,
+      completed: true,
+      claimed: false
+    }]).toJSON();
+    const explore = explorationResultCard({
+      location: "Moonlit Lake",
+      region: "Kanto",
+      coins: 50,
+      foundToken: false,
+      visits: 1
+    }).toJSON();
+    const market = marketCard({ pokeball: { name: "Poké Ball", price: 100 } }).toJSON();
+    const purchase = purchaseCard({ quantity: 1, name: "Poké Ball", total: 100, balance: 400 }).toJSON();
+    const offer = { id: "offer-1", fromId: "trainer-a", toId: "trainer-b" };
+    const pokemonOffer = {
+      ...pokemon,
+      ivs: { hp: 31, attack: 31, defense: 31, specialAttack: 31, specialDefense: 31, speed: 31 },
+      nature: "Jolly"
+    };
+    const trade = tradeOfferCard(offer, pokemonOffer, "Astra").toJSON();
+    const tradeButtons = tradeOfferButtons("offer-1").map(row => row.toJSON());
+    const completedTrade = tradeResultCard({ accepted: true, pokemon: pokemonOffer }).toJSON();
+
+    expect(battleEmbed.title).toContain("Trainer Battle");
+    expect(moves[0].components).toHaveLength(2);
+    expect(quests.description).toContain("First Discovery");
+    expect(explore.fields[0].value).toContain("50");
+    expect(market.fields[0].value).toContain("pokeball");
+    expect(purchase.description).toContain("Poké Ball");
+    expect(trade.description).toContain("<@trainer-b>");
+    expect(tradeButtons[0].components[0].custom_id).toContain("eclipse:trade:offer-1");
+    expect(completedTrade.title).toContain("Trade completed");
   });
 });

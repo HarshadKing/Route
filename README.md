@@ -55,6 +55,11 @@ Leave it blank to register slash commands globally.
 - `/pokemon` and `p!pokemon` — view caught Pokémon
 - `/pokedex` and `p!pokedex` — browse and search the included species catalog
 - `/inventory` and `p!inventory` — view capture supplies
+- `/explore` and `p!explore` — visit a region and earn rewards
+- `/quests` and `p!quests` — track progress; use `/claim <quest>` for rewards
+- `/battle` and `p!battle` — play a turn-based battle against an Eclipse rival
+- `/trade offer` and `/trade respond` — offer/accept a direct Pokémon trade
+- `/market browse` and `/market buy` — browse and buy fixed-price supplies
 - `/setprefix` and `p!setprefix <prefix>` — change a server prefix (Manage
   Server permission required)
 
@@ -77,5 +82,5 @@ Trainer data is stored locally in `data/eclipse.json` by default. Change
 ## Current scope
 
 The current Pokédex catalog contains a starter set of 12 official species.
-Regional exploration, quests, playable battles, trading, marketplace, guilds,
-and events remain future milestones.
+Guilds, raids, scheduled events, breeding, auctions, and advanced ranked battle
+formats remain future milestones.

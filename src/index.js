@@ -5,7 +5,14 @@ const { JsonStore } = require("./storage/json-store");
 const { findCommand, slashCommands } = require("./commands");
 const { helpEmbed, helpComponents, helpCategoryFor } = require("./embeds");
 const { catchEncounter, CAPTURE_BALLS } = require("./encounters");
-const { caughtPokemonCard } = require("./embeds");
+const {
+  caughtPokemonCard,
+  battleCard,
+  battleMoveButtons,
+  tradeResultCard
+} = require("./embeds");
+const { takeBattleTurn } = require("./systems/battles");
+const { resolveTrade } = require("./systems/trading");
 
 function parsePrefixCommand(content, prefix) {
   if (!content.startsWith(prefix)) return null;
@@ -27,6 +34,54 @@ async function run() {
   });
 
   client.on(Events.InteractionCreate, async interaction => {
+    if (interaction.isButton() && interaction.customId.startsWith("eclipse:battle:")) {
+      try {
+        const [, , battleId, move] = interaction.customId.split(":");
+        const result = await takeBattleTurn(store, {
+          battleId,
+          userId: interaction.user.id,
+          move
+        });
+        await interaction.update({
+          embeds: [battleCard(result.battle, result.reward)],
+          components: battleMoveButtons(result.battle)
+        });
+      } catch (error) {
+        logger.error({ err: error, component: interaction.customId }, "Battle move failed");
+        await interaction.reply({
+          content: error.message || "That battle move could not be completed.",
+          flags: MessageFlags.Ephemeral
+        });
+      }
+      return;
+    }
+
+    if (interaction.isButton() && interaction.customId.startsWith("eclipse:trade:")) {
+      try {
+        const [, , offerId, action] = interaction.customId.split(":");
+        if (!["accept", "decline"].includes(action)) {
+          await interaction.reply({ content: "That trade action is invalid.", flags: MessageFlags.Ephemeral });
+          return;
+        }
+        const result = await resolveTrade(store, {
+          offerId,
+          userId: interaction.user.id,
+          accept: action === "accept"
+        });
+        await interaction.update({
+          embeds: [tradeResultCard(result)],
+          components: []
+        });
+      } catch (error) {
+        logger.error({ err: error, component: interaction.customId }, "Trade response failed");
+        await interaction.reply({
+          content: error.message || "That trade could not be completed.",
+          flags: MessageFlags.Ephemeral
+        });
+      }
+      return;
+    }
+
     if (interaction.isButton() && interaction.customId.startsWith("eclipse:catch:")) {
       try {
         const [, , encounterId, ball] = interaction.customId.split(":");
@@ -116,6 +171,7 @@ async function run() {
         channelId: interaction.channelId,
         memberPermissions: interaction.memberPermissions,
         options: interaction.options,
+        requestId: interaction.id,
         isSlash: true
       });
     } catch (error) {
@@ -149,6 +205,8 @@ async function run() {
         args: parsed.args,
         guildId: message.guildId,
         channelId: message.channelId,
+        mentions: message.mentions,
+        requestId: message.id,
         messageMember: message.member,
         isSlash: false
       });

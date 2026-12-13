@@ -4,9 +4,10 @@ const { commands, findCommand, slashCommands } = require("../src/commands");
 describe("command modules", () => {
   it("loads each command from its own file and registers slash definitions", () => {
     expect(commands.map(command => command.data.name)).toEqual([
-      "start", "profile", "help", "setprefix", "wild", "hunt", "catch", "pokemon", "pokedex", "inventory"
+      "start", "profile", "help", "setprefix", "wild", "hunt", "catch", "pokemon", "pokedex", "inventory",
+      "explore", "quests", "claim", "battle", "trade", "market"
     ]);
-    expect(slashCommands).toHaveLength(10);
+    expect(slashCommands).toHaveLength(16);
     expect(findCommand("begin")).toBe(findCommand("start"));
     expect(findCommand("me")).toBe(findCommand("profile"));
     expect(findCommand("commands")).toBe(findCommand("help"));

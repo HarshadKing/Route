@@ -8,8 +8,17 @@ const catchPokemon = require("./catch");
 const pokemon = require("./pokemon");
 const pokedex = require("./pokedex");
 const inventory = require("./inventory");
+const explore = require("./explore");
+const quests = require("./quests");
+const claim = require("./claim");
+const battle = require("./battle");
+const trade = require("./trade");
+const market = require("./market");
 
-const commands = [start, profile, help, setprefix, wild, hunt, catchPokemon, pokemon, pokedex, inventory];
+const commands = [
+  start, profile, help, setprefix, wild, hunt, catchPokemon, pokemon, pokedex, inventory,
+  explore, quests, claim, battle, trade, market
+];
 const commandByName = new Map();
 
 for (const command of commands) {

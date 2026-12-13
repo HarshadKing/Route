@@ -8,7 +8,16 @@ const {
   caughtPokemonCard,
   pokemonCollectionCard,
   pokedexCard,
-  inventoryCard
+  inventoryCard,
+  battleCard,
+  battleMoveButtons,
+  questCard,
+  explorationResultCard,
+  marketCard,
+  purchaseCard,
+  tradeOfferCard,
+  tradeOfferButtons,
+  tradeResultCard
 } = require("./ui/templates");
 
 module.exports = {
@@ -21,5 +30,14 @@ module.exports = {
   caughtPokemonCard,
   pokemonCollectionCard,
   pokedexCard,
-  inventoryCard
+  inventoryCard,
+  battleCard,
+  battleMoveButtons,
+  questCard,
+  explorationResultCard,
+  marketCard,
+  purchaseCard,
+  tradeOfferCard,
+  tradeOfferButtons,
+  tradeResultCard
 };

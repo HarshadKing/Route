@@ -110,6 +110,38 @@ const HELP_CATEGORIES = {
       "You can also catch a wild Pokémon using the encounter card buttons."
     ].join("\n")
   },
+  adventure: {
+    label: "Exploration & Quests",
+    emoji: "🗺️",
+    description: "Explore unlocked destinations and claim milestones at your own pace.",
+    value: [
+      "`/explore` · `p!explore <region> <location>` — visit a destination",
+      "`/quests` · `p!quests` — view your quest progress",
+      "`/claim <quest>` · `p!claim <quest>` — claim a completed reward",
+      "Exploration rewards coins and XP. Locations have a short cooldown."
+    ].join("\n")
+  },
+  battle: {
+    label: "Battles",
+    emoji: "⚔️",
+    description: "Challenge an Eclipse rival using the Pokémon on your team.",
+    value: [
+      "`/battle` · `p!battle` — start a turn-based trainer battle",
+      "Choose moves from the buttons on the battle card.",
+      "A victory rewards Eclipse Coins, XP, and quest progress."
+    ].join("\n")
+  },
+  commerce: {
+    label: "Market & Trading",
+    emoji: "🤝",
+    description: "Buy supplies or make a confirmed Pokémon trade.",
+    value: [
+      "`/market browse` — view fixed-price items",
+      "`/market buy` · `p!market buy <item> [quantity]` — buy up to 10",
+      "`/trade offer` · `p!trade offer @trainer <number>` — offer a Pokémon",
+      "Only the invited trainer can accept a pending trade."
+    ].join("\n")
+  },
   trainer: {
     label: "Trainer Profile",
     emoji: "🌙",
@@ -157,7 +189,7 @@ function helpCard(prefix, category = "overview") {
       { name: "🌱  GETTING STARTED", value: "`/start` · `" + prefix + "start`", inline: true },
       { name: "🌙  YOUR TRAINER", value: "`/profile` · `" + prefix + "profile`", inline: true },
       { name: "⚙️  SERVER SETTINGS", value: "`/setprefix` · `" + prefix + "setprefix`", inline: true },
-      { name: "✦  COMING SOON", value: "Regional exploration, quests, battles, trading and more.\n**Not available in this build yet.**" }
+      { name: "✦  COMING SOON", value: "Guilds, raids, scheduled events, breeding, and advanced ranked formats.\n**Not available in this build yet.**" }
     );
   } else {
     embed.addFields({ name: "COMMANDS & DETAILS", value: HELP_CATEGORIES[category].value });
@@ -334,6 +366,147 @@ function inventoryCard(player) {
     .setFooter({ text: "ECLIPSE  •  Supplies persist with your trainer profile" });
 }
 
+function battleCard(battle, reward = 0) {
+  const player = battle.playerParty[battle.playerActive];
+  const opponent = battle.enemyParty[battle.enemyActive];
+  const playerBar = progressBar(player?.hp || 0, player?.maxHp || 1, 10);
+  const opponentBar = progressBar(opponent?.hp || 0, opponent?.maxHp || 1, 10);
+  const outcome = battle.status === "won"
+    ? `\n\n🏆 **Victory!** You earned **${reward} Eclipse Coins**.`
+    : battle.status === "lost"
+      ? "\n\n🌑 **Defeat.** Rest, regroup, and try again."
+      : "";
+  const embed = baseCard({
+    color: battle.status === "won" ? COLORS.gold : COLORS.eclipse,
+    title: battle.status === "active" ? `⚔️  Trainer Battle · Turn ${battle.turn}` : `⚔️  Battle ${battle.status}`,
+    description: [
+      `**${player?.name || "Your Pokémon"}** · Lv ${player?.level || 1}\nHP \`${playerBar}\` (${player?.hp || 0}/${player?.maxHp || 0})`,
+      `**${opponent?.name || "Rival Pokémon"}** · Lv ${opponent?.level || 1}\nHP \`${opponentBar}\` (${opponent?.hp || 0}/${opponent?.maxHp || 0})`,
+      `\n${(battle.log || []).slice(-4).join("\n")}${outcome}`
+    ].join("\n"),
+    timestamp: false
+  });
+  if (player?.speciesId) embed.setThumbnail(`${ARTWORK}/${player.speciesId}.png`);
+  if (opponent?.speciesId) embed.setImage(`${ARTWORK}/${opponent.speciesId}.png`);
+  return embed;
+}
+
+function battleMoveButtons(battle) {
+  if (battle.status !== "active") return [];
+  const active = battle.playerParty[battle.playerActive];
+  if (!active) return [];
+  const buttons = active.moves.map(move => new ButtonBuilder()
+    .setCustomId(`eclipse:battle:${battle.id}:${move}`)
+    .setLabel(move.replaceAll("-", " ").replace(/\b\w/g, char => char.toUpperCase()))
+    .setStyle(ButtonStyle.Primary));
+  const rows = [];
+  for (let index = 0; index < buttons.length; index += 5) {
+    rows.push(new ActionRowBuilder().addComponents(buttons.slice(index, index + 5)));
+  }
+  return rows;
+}
+
+function questCard(quests) {
+  const lines = quests.map(quest => {
+    const marker = quest.claimed ? "✅" : quest.completed ? "🎁" : "▫️";
+    const state = quest.claimed ? "Claimed" : quest.completed ? "Reward ready" : `${quest.progress}/${quest.target}`;
+    return `${marker} **${quest.title}**  ·  ${quest.description}\n${state}  ·  Reward: 🪙 ${quest.coins} + ${quest.xp} XP`;
+  });
+  return baseCard({
+    color: COLORS.gold,
+    title: "📜  Eclipse Journal · Quests",
+    description: lines.join("\n\n") || "No quests are currently available.",
+    timestamp: false
+  }).setFooter({ text: "ECLIPSE  •  Progress at your own pace; no daily streaks" });
+}
+
+function explorationResultCard(result, levelsGained = 0) {
+  return baseCard({
+    color: COLORS.eclipse,
+    title: `🗺️  ${result.location}`,
+    description: `You explored **${result.location}**, ${result.region}.\n${result.foundToken ? "💠 A Research Token glimmered among the stones." : "The trail was quiet, but you found Eclipse Coins."}`,
+    timestamp: false
+  })
+    .addFields(
+      { name: "COINS FOUND", value: `🪙 **${result.coins}**`, inline: true },
+      { name: "XP EARNED", value: `✨ **30 XP**${levelsGained ? ` · Level up ×${levelsGained}` : ""}`, inline: true },
+      { name: "TRAIL VISITS", value: String(result.visits), inline: true }
+    )
+    .setFooter({ text: "ECLIPSE  •  You can revisit this location in one minute" });
+}
+
+function marketCard(products) {
+  const listings = Object.entries(products).map(([id, item]) =>
+    `**${item.name}**  ·  🪙 ${item.price}  ·  \`${id}\``
+  );
+  return baseCard({
+    color: COLORS.gold,
+    title: "🏛️  Eclipse Market",
+    description: "Stock up for the road. Prices are fixed; no paid purchases are needed.",
+    timestamp: false
+  })
+    .addFields(
+      { name: "MARKET BOARD", value: listings.join("\n") },
+      { name: "HOW TO BUY", value: "`/market buy` or `p!market buy <item> [quantity]` · up to 10 per order" }
+    )
+    .setFooter({ text: "ECLIPSE  •  Every purchase is recorded in your trainer ledger" });
+}
+
+function purchaseCard(result) {
+  return baseCard({
+    color: COLORS.gold,
+    title: "🪙  Purchase complete",
+    description: `**${result.quantity} × ${result.name}** added to your inventory.`,
+    timestamp: false
+  }).addFields(
+    { name: "TOTAL", value: `🪙 ${result.total}`, inline: true },
+    { name: "BALANCE", value: `🪙 ${result.balance}`, inline: true }
+  );
+}
+
+function tradeOfferCard(offer, pokemon, senderName) {
+  const ivTotal = Object.values(pokemon.ivs).reduce((sum, value) => sum + value, 0);
+  return baseCard({
+    color: COLORS.moonlight,
+    title: "🤝  Trainer Trade Offer",
+    description: `<@${offer.fromId}> is offering **${pokemon.nickname || pokemon.species}** to <@${offer.toId}>.\nOnly the invited trainer can accept this offer.`,
+    timestamp: false
+  })
+    .setThumbnail(`${ARTWORK}/${pokemon.speciesId}.png`)
+    .addFields(
+      { name: "POKÉMON", value: `${pokemon.species} · Lv. ${pokemon.level}`, inline: true },
+      { name: "NATURE", value: pokemon.nature, inline: true },
+      { name: "TOTAL IVs", value: `${ivTotal}/186`, inline: true },
+      { name: "OFFER ID", value: `\`${offer.id}\`` }
+    )
+    .setFooter({ text: `ECLIPSE  •  Offer from ${senderName} expires in 10 minutes` });
+}
+
+function tradeOfferButtons(offerId) {
+  return [new ActionRowBuilder().addComponents(
+    new ButtonBuilder()
+      .setCustomId(`eclipse:trade:${offerId}:accept`)
+      .setLabel("Accept Trade")
+      .setEmoji("🤝")
+      .setStyle(ButtonStyle.Success),
+    new ButtonBuilder()
+      .setCustomId(`eclipse:trade:${offerId}:decline`)
+      .setLabel("Decline")
+      .setStyle(ButtonStyle.Secondary)
+  )];
+}
+
+function tradeResultCard(result) {
+  return baseCard({
+    color: result.accepted ? COLORS.gold : COLORS.abyss,
+    title: result.accepted ? "🤝  Trade completed" : "Trade declined",
+    description: result.accepted
+      ? `**${result.pokemon.species}** has a new trainer. The ownership history was updated.`
+      : "The offer was declined. No Pokémon changed owners.",
+    timestamp: false
+  }).setFooter({ text: "ECLIPSE  •  Trainer-to-trainer trades" });
+}
+
 module.exports = {
   COLORS,
   ARTWORK,
@@ -349,5 +522,14 @@ module.exports = {
   caughtPokemonCard,
   pokemonCollectionCard,
   pokedexCard,
-  inventoryCard
+  inventoryCard,
+  battleCard,
+  battleMoveButtons,
+  questCard,
+  explorationResultCard,
+  marketCard,
+  purchaseCard,
+  tradeOfferCard,
+  tradeOfferButtons,
+  tradeResultCard
 };
